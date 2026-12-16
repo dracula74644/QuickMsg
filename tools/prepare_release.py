@@ -18,6 +18,9 @@ name = f"QuickMsg-v{version}.apk"
 release = root / "build/release" / f"v{version}"
 release.mkdir(parents=True, exist_ok=True)
 shutil.copy2(output / apk["outputFile"], release / name)
+# Same file under a fixed name, for the README's download button:
+# https://github.com/dracula74644/QuickMsg/releases/latest/download/QuickMsg.apk (upload both).
+shutil.copy2(output / apk["outputFile"], release / "QuickMsg.apk")
 manifest = {
     "versionCode": apk["versionCode"],
     "versionName": version,
