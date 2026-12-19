@@ -19,9 +19,24 @@ class WhatsAppAccessibilityService : AccessibilityService() {
         val pendingSend = AtomicBoolean(false)
         private const val WHATSAPP_PACKAGE = "com.whatsapp"
         private const val MAX_RETRIES = 30
+
+        @Volatile
+        private var instance: WhatsAppAccessibilityService? = null
+
+        // Turns the service off from within the app (disableSelf is the only
+        // way an app can do this; re-enabling needs the system Settings toggle).
+        // Used to clear the enabled-service list so payment apps like Paytm,
+        // which block when any accessibility service is on, can run.
+        fun pauseAutoSend(): Boolean {
+            val svc = instance ?: return false
+            pendingSend.set(false)
+            svc.disableSelf()
+            return true
+        }
     }
 
     override fun onServiceConnected() {
+        instance = this
         val info = AccessibilityServiceInfo().apply {
             eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
                     AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
@@ -39,6 +54,7 @@ class WhatsAppAccessibilityService : AccessibilityService() {
         pendingSend.set(false)
         retryCount.set(0)
         handler.removeCallbacksAndMessages(null)
+        if (instance === this) instance = null
         AccessibilityAlerts.check(this)
         return super.onUnbind(intent)
     }

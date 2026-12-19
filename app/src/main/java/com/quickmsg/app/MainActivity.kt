@@ -80,15 +80,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         AccessibilityAlerts.check(this)
-        lifecycleScope.launch {
-            try {
-                AppUpdates.check(this@MainActivity)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // Offline startup should not interrupt messaging.
-            }
-        }
+        AppUpdates.checkOnScreen(this)
         val prefs = getSharedPreferences("accessibility_alerts", Context.MODE_PRIVATE)
         if (Build.VERSION.SDK_INT >= 33 &&
             MessageSender.isAccessibilityServiceEnabled(this) &&

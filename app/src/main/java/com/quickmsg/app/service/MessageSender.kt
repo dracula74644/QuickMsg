@@ -69,6 +69,17 @@ object MessageSender {
         }
     }
 
+    fun pauseAutoSend(context: Context): Boolean {
+        val paused = WhatsAppAccessibilityService.pauseAutoSend()
+        Toast.makeText(
+            context,
+            if (paused) "Auto-send paused — payment apps will work now"
+            else "Auto-send is already off",
+            Toast.LENGTH_LONG
+        ).show()
+        return paused
+    }
+
     fun isAccessibilityServiceEnabled(context: Context): Boolean {
         val serviceName = ComponentName(context, WhatsAppAccessibilityService::class.java)
         val enabledServices = android.provider.Settings.Secure.getString(

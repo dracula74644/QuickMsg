@@ -32,6 +32,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,8 +44,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import android.content.Intent
 import android.provider.Settings
+import com.quickmsg.app.service.MessageSender
 
 @Composable
 fun SettingsScreen(
@@ -61,6 +66,19 @@ fun SettingsScreen(
     val context = LocalContext.current
     val appVersion = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
     var showEditDialog by remember { mutableStateOf(false) }
+
+    // Re-check on resume so the card reflects a pause/enable done elsewhere.
+    var enabled by remember { mutableStateOf(accessibilityEnabled) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                enabled = MessageSender.isAccessibilityServiceEnabled(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     Column(
         modifier = Modifier
@@ -137,45 +155,63 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
             colors = CardDefaults.cardColors(
-                containerColor = if (accessibilityEnabled)
+                containerColor = if (enabled)
                     Color(0xFF4CAF50).copy(alpha = 0.08f)
                 else
                     Color(0xFFF44336).copy(alpha = 0.08f)
             )
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = if (accessibilityEnabled) Icons.Default.Check
-                    else Icons.Default.Warning,
-                    contentDescription = null,
-                    tint = if (accessibilityEnabled) Color(0xFF4CAF50) else Color(0xFFF44336),
-                    modifier = Modifier.size(24.dp)
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        if (accessibilityEnabled) "Accessibility service enabled"
-                        else "Accessibility service disabled",
-                        fontWeight = FontWeight.Medium
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = if (enabled) Icons.Default.Check
+                        else Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = if (enabled) Color(0xFF4CAF50) else Color(0xFFF44336),
+                        modifier = Modifier.size(24.dp)
                     )
-                    Text(
-                        if (accessibilityEnabled)
-                            "Messages auto-send via WhatsApp"
-                        else
-                            "Required for auto-sending messages",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (!accessibilityEnabled) {
-                    TextButton(onClick = onEnableAccessibility) {
-                        Text("Enable")
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            if (enabled) "Accessibility service enabled"
+                            else "Accessibility service disabled",
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            if (enabled)
+                                "Messages auto-send via WhatsApp"
+                            else
+                                "Required for auto-sending messages",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
+                    if (!enabled) {
+                        TextButton(onClick = onEnableAccessibility) {
+                            Text("Enable")
+                        }
+                    }
+                }
+                if (enabled) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedButton(
+                        onClick = {
+                            MessageSender.pauseAutoSend(context)
+                            enabled = MessageSender.isAccessibilityServiceEnabled(context)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Pause auto-send (for payments)")
+                    }
+                    Text(
+                        "Turn this off before a Paytm/UPI payment if the payment app blocks accessibility. Re-enable it later with the button above.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
                 }
             }
         }

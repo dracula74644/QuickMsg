@@ -21,11 +21,14 @@ shutil.copy2(output / apk["outputFile"], release / name)
 # Same file under a fixed name, for the README's download button:
 # https://github.com/dracula74644/QuickMsg/releases/latest/download/QuickMsg.apk (upload both).
 shutil.copy2(output / apk["outputFile"], release / "QuickMsg.apk")
+apk_bytes = (release / name).read_bytes()
 manifest = {
     "versionCode": apk["versionCode"],
     "versionName": version,
     "apkUrl": f"https://github.com/dracula74644/QuickMsg/releases/download/v{version}/{name}",
-    "sha256": hashlib.sha256((release / name).read_bytes()).hexdigest(),
+    "sha256": hashlib.sha256(apk_bytes).hexdigest(),
+    "sizeBytes": len(apk_bytes),
+    "packageName": metadata["applicationId"],
 }
 (release / "update.json").write_text(json.dumps(manifest, indent=2) + "\n")
 print(release)
